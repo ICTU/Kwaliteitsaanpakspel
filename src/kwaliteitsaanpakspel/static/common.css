@@ -29,11 +29,12 @@ body { font-family: system-ui, sans-serif; margin: 1rem auto; max-width: 100rem;
 .breadcrumb > span + span::before { content: "›"; margin: 0 0.5rem; color: #8f8e89; font-weight: normal; }
 .breadcrumb > span[hidden] { display: none; }
 
-/* Een kaart: een zachte kleur met een gekleurde streep, zoals de groepen in de releasetabel. */
+/* Een kaart: een zachte kleur, zoals de groepen in de releasetabel. Een kaart met een eigen kleur (--accent) heeft ook
+   een gekleurde streep, zoals de groepen waarin het team zelf iets invoert of risico's optreden. */
 .card {
-  --tint: var(--ictu-marine-50); --accent: var(--ictu-marine);
-  background: var(--tint); box-shadow: inset 4px 0 0 var(--accent); border-radius: 0.5rem;
-  padding: 1rem 1.25rem 1rem 1.5rem; margin: 0 0 1rem;
+  --tint: var(--ictu-marine-50);
+  background: var(--tint); box-shadow: inset 4px 0 0 var(--accent, transparent); border-radius: 0.5rem;
+  padding: 1rem 1.25rem; margin: 0 0 1rem;
 }
 .card[hidden] { display: none; }
 .card h2 { margin: 0 0 0.5rem; font-size: 1.2rem; }
@@ -53,7 +54,7 @@ input:focus-visible, button:focus-visible { outline: 2px solid var(--ictu-marine
 .primary:hover:not(:disabled) { background: var(--ictu-marine-500); border-color: var(--ictu-marine-500); }
 .primary:disabled { background: #c8c7c2; border-color: #c8c7c2; cursor: default; }
 
-/* De resultatentabel: elk team is een kaart met een zachte kleur en een gekleurde streep, met witruimte ertussen. */
+/* De resultatentabel: elk team is een kaart met een zachte kleur, met witruimte ertussen. */
 table.results { width: 100%; border-collapse: separate; border-spacing: 0 0.35rem; font-variant-numeric: tabular-nums; }
 table.results th, table.results td { border: none; padding: 0.4rem 0.6rem; white-space: nowrap; }
 table.results td:nth-child(n+3), table.results thead tr:last-child th { text-align: right; }
@@ -68,12 +69,11 @@ table.results thead th[colspan] {
   background: linear-gradient(var(--ictu-marine-500), var(--ictu-marine-500)) right bottom / calc(100% - 0.9rem) 2px no-repeat;
 }
 table.results thead tr:last-child th { font-size: 0.85em; font-weight: normal; color: var(--ictu-neutral-700); }
-table.results tbody tr > *, table.results tfoot tr > * { --accent: var(--ictu-marine); background: var(--ictu-marine-50); }
-table.results tbody tr.own > * { --accent: var(--ictu-fuchsia); background: var(--ictu-fuchsia-50); font-weight: bold; }
-table.results tfoot tr > * { --accent: var(--ictu-baby); background: var(--ictu-baby-50); font-weight: bold; }
+table.results tbody tr > *, table.results tfoot tr > * { background: var(--ictu-marine-50); }
+table.results tbody tr.own > * { background: var(--ictu-fuchsia-50); font-weight: bold; }
+table.results tfoot tr > * { background: var(--ictu-baby-50); font-weight: bold; }
 table.results tfoot th { text-align: left; }
 table.results tbody tr > :first-child, table.results tfoot tr > :first-child {
-  box-shadow: inset 4px 0 0 var(--accent); padding-left: 0.85rem;
   border-radius: 0.4rem 0 0 0.4rem; color: var(--ictu-marine); font-weight: 600;
 }
 table.results tbody tr > :last-child, table.results tfoot tr > :last-child { border-radius: 0 0.4rem 0.4rem 0; }
@@ -84,3 +84,63 @@ td.achieved { color: var(--green); }
 td.missed { color: #b00020; }
 td.achieved::before { content: "✓ "; font-weight: bold; }
 td.missed::before { content: "✗ "; font-weight: bold; }
+
+/* Een pagina van de instructies: de tekst met, als de pagina die heeft, rechts een afbeelding. */
+.instructions-body { display: flex; gap: 2rem; align-items: flex-start; }
+.instructions-text { flex: 1; font-size: 1.15rem; }
+.instructions-text h2 { font-size: 1.8rem; margin: 0 0 1rem; }
+.instructions-text h3 { font-size: 1.4rem; margin: 1rem 0 0.5rem; }
+.instructions-text dl { display: grid; grid-template-columns: max-content 1fr; gap: 0.4rem 1.5rem; margin: 0; }
+.instructions-text dt { grid-column: 1; font-weight: 600; color: var(--ictu-marine); }
+.instructions-text dd { grid-column: 2; margin: 0; }
+.instructions-text p { margin: 1rem 0 0.5rem; }
+.instructions-text ol, .instructions-text ul { margin: 0; padding-left: 1.5rem; }
+.instructions-text li + li { margin-top: 0.25rem; }
+/* Even brede onderdelen, twee naast elkaar als er ruimte is, zoals de uitleg per rol. Een kolom is minstens de helft
+   van de breedte, zodat er nooit meer dan twee naast elkaar staan. */
+.instructions-sections {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(max(24rem, calc((100% - 3rem) / 2)), 1fr)); gap: 0 3rem;
+}
+/* De kaarten in de kleur van een stap van de release, met rechte hoeken, zoals de groepen in de releasetabel op het
+   teamscherm. */
+.instructions-text .card { border-radius: 0; padding-left: 1.5rem; }
+.instructions-text .card:is(.team, .measures, .velocity) { --tint: var(--green-50); --accent: var(--green); }
+.instructions-text .card:is(.risks, .cards) { --tint: var(--ictu-fuchsia-50); --accent: var(--ictu-fuchsia); }
+
+/* Namen in kolommen, zoals de rollen: drie naast elkaar als er ruimte is, anders twee of een. Een kolom is minstens zo
+   breed als de langste naam en minstens een derde van de breedte, zodat er nooit meer dan drie naast elkaar staan. */
+.instructions-text ul.instructions-grid {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(max(17rem, calc((100% - 4rem) / 3)), 1fr));
+  gap: 0.25rem 2rem; padding: 0; list-style: none;
+}
+.instructions-text ul.instructions-grid li + li { margin-top: 0; }
+
+/* Afbeeldingen naast elkaar, zoals voorbeelden van kaarten. De kaarten zijn deels doorzichtig, dus een witte
+   achtergrond. */
+.instructions-images { display: flex; flex-wrap: wrap; gap: 2rem; }
+.instructions-images img { width: 22rem; max-width: 100%; height: auto; background: #fff; }
+.instructions-images > .card { margin: 0; }
+.instructions-images > .card img { display: block; }
+
+/* De tabel en de grafiek van de velocity per aantal ontwikkelaars. De opmaak staat hier helemaal, zodat de opmaak van
+   tabellen en grafieken op het teamscherm er niet doorheen komt. */
+.velocity-table {
+  width: auto; margin: 0; border-collapse: collapse; font-size: 1rem; font-variant-numeric: tabular-nums;
+}
+.velocity-table th, .velocity-table td { padding: 0.15rem 0.75rem; text-align: right; border: none; }
+.velocity-table th { color: var(--ictu-marine); border-bottom: 1px solid var(--ictu-marine-500); }
+.velocity-chart { margin: 0; }
+.velocity-chart figcaption { font-weight: bold; font-size: 1rem; margin: 0 0 0.25rem; }
+.instructions-body > img { max-width: 22rem; width: 35%; height: auto; border-radius: 0.3rem; }
+
+/* De knoppen om door de instructies te bladeren, met daartussen de pagina, in de kopregel. */
+.instructions-navigation { display: flex; align-items: center; gap: 1rem; }
+.instructions-navigation[hidden] { display: none; }
+.instructions-navigation button:disabled { opacity: 0.4; cursor: default; }
+
+/* De assen en lijnen van de grafieken in het spel en in de instructies (zie charts.js). */
+.chart-grid { stroke: #dde2ec; stroke-width: 1; }
+.chart-baseline { stroke: #8f8e89; stroke-width: 1; }
+.chart-tick { fill: #52514e; font-size: 11px; font-variant-numeric: tabular-nums; }
+.chart-bar { fill: var(--ictu-marine-500); }
+.chart-bar:hover { fill: var(--ictu-marine); }

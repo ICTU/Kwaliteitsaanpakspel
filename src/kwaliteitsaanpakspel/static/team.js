@@ -1,6 +1,7 @@
 // De teampagina.
 
 import {CHART_SIZE, renderLineChart} from "./charts.js";
+import {renderInstructions} from "./instructions.js";
 import {REFRESH_INTERVAL, fetchState, formatMoney, formatNumber, phase, renderResults, resultsTitle} from "./teams.js";
 
 export const STORAGE_KEY = "kwaliteitsaanpakspel-team";
@@ -183,6 +184,10 @@ export function main() {
   let cardRows = null;
   let groupsStep = null;
   let shownStep = null;
+  // De pagina van de instructies die het team bekijkt, en de ronde en pagina van de spelleider die het team het laatst
+  // heeft gevolgd.
+  let instructionsPage = 0;
+  let followedInstructionsPage = null;
 
   // Bouw een groep rijen in een tbody: een rij per item, met de kop over de zichtbare rijen. Met het knopje in de kop
   // klapt het team de groep in; dan blijven alleen de rijen zichtbaar van items die in een release zijn aangevinkt, of,
@@ -658,19 +663,32 @@ export function main() {
     element("register").hidden = true;
     element("team").hidden = false;
     element("team-name").textContent = team.name;
-    for (const name of ["waiting", "playing", "results"]) {
+    for (const name of ["waiting", "instructions", "playing", "results"]) {
       element(name).hidden = name !== currentPhase;
     }
     element("release-bar").hidden = currentPhase !== "playing";
-    // Achter de teamnaam staat in het kruimelpad de ronde, het resultaat of dat het team wacht op de start.
+    element("instructions-navigation").hidden = currentPhase !== "instructions";
+    // Achter de teamnaam staat in het kruimelpad de ronde, de instructies, het resultaat of dat het team wacht op de
+    // start.
     element("status").hidden = false;
     element("status").textContent = {
-      waiting: "Wacht tot de spelleider het spel start", playing: `Ronde ${game.round}`, results: resultsTitle(game),
+      waiting: "Wacht tot de spelleider het spel start", instructions: `Instructies ronde ${game.round}`,
+      playing: `Ronde ${game.round}`, results: resultsTitle(game),
     }[currentPhase];
     // De release en de stap, of de melding dat alle releases zijn afgerond, staan alleen tijdens een ronde in het
     // kruimelpad.
     if (currentPhase !== "playing") {
       for (const id of ["release-crumb", "step", "releases-done"]) element(id).hidden = true;
+    }
+    if (currentPhase === "instructions") {
+      // Het team volgt de spelleider: bladert de spelleider, dan gaat het team mee naar die pagina. Daarna kan het
+      // team zelf verder bladeren.
+      const followed = `${game.round} ${game.instructions_page}`;
+      if (followed !== followedInstructionsPage) {
+        followedInstructionsPage = followed;
+        instructionsPage = game.instructions_page;
+      }
+      showInstructions(game);
     }
     if (currentPhase === "playing") {
       const score = team.rounds[game.round - 1];
@@ -694,6 +712,13 @@ export function main() {
     if (currentPhase === "results") {
       renderResults(element("results-tables"), teams, game.round, team.name);
     }
+  }
+
+  function showInstructions(game) {
+    renderInstructions(element("instructions"), element("instructions-navigation"), game, instructionsPage, page => {
+      instructionsPage = page;
+      showInstructions(game);
+    });
   }
 
   // Het kruimelpad met de release en de stap waar het team is, en de knop of melding om de release af te ronden.
@@ -746,7 +771,9 @@ export function main() {
     element("team-name").textContent = "Kwaliteitsaanpakspel";
     element("status").textContent = "Aanmelden";
     element("status").hidden = false;
-    for (const id of ["release-crumb", "step", "releases-done", "release-bar"]) element(id).hidden = true;
+    for (const id of ["release-crumb", "step", "releases-done", "release-bar", "instructions-navigation"]) {
+      element(id).hidden = true;
+    }
   }
 
   element("register").addEventListener("submit", async event => {

@@ -73,14 +73,14 @@ ROLES = {
 ROLES_FROM_ROUND = 2
 ROLE_COST = 30  # €CTU per rol per release; de rollen zijn in deeltijd
 ROLE_VELOCITY = {"architect": 2, "software_delivery_manager": 2}  # de velocity die een rol aan een release toevoegt
-ROLE_TECH_DEBT_CAPACITY = {"quality_manager": 4}
+ROLE_TECH_DEBT_CAPACITY = {"quality_manager": 4}  # de technische schuld die een rol in een release kan oplossen
 # Elke rol beschermt tegen een risico: als het team de rol in een release inzet, kan het risico niet optreden.
 ROLE_PROTECTIONS = {
     "architect": "target_architecture_changes",
     "quality_manager": "external_audit",
     "software_delivery_manager": "developer_resignation",
     "product_owner": "no_time_at_client",
-}  # de technische schuld die een rol in een release kan oplossen
+}
 # De maatregelen die een team vanaf MEASURES_FROM_ROUND per release kan nemen. De voorfase kan alleen in de eerste
 # release, en dan zonder andere maatregelen in die release. Met de voorfase kan in de eerste release geen risico
 # optreden en kan een release in de rest van de ronde niet meer worden afgekeurd.
@@ -589,6 +589,8 @@ class Game:
         self.teams: dict[str, Team] = {}
         self.round: int | None = None
         self.round_finished = False
+        self.showing_instructions = False  # de instructies voor de ronde staan op de schermen; de ronde start daarna
+        self.instructions_page = 0  # de pagina van de instructies waar de spelleider is; de teams volgen de spelleider
 
     @property
     def started(self) -> bool:
@@ -616,23 +618,49 @@ class Game:
         team = self.teams[name] = Team(name)
         return team
 
+    def show_instructions(self) -> None:
+        """Toon de instructies voor de volgende ronde. De ronde start pas daarna."""
+        self.check_next_round()
+        self.round = (self.round or 0) + 1
+        self.round_finished = False
+        self.showing_instructions = True
+        self.instructions_page = 0
+
+    def turn_instructions_page(self, page: int) -> None:
+        """Ga naar een pagina van de instructies. De teams gaan mee naar die pagina, maar kunnen daarna zelf verder
+        bladeren. Hoeveel pagina's er zijn, weten alleen de schermen."""
+        if not self.showing_instructions:
+            raise GameError("Er staan geen instructies op de schermen.")
+        if page < 0:
+            raise GameError("Er is geen pagina voor de eerste pagina van de instructies.")
+        self.instructions_page = page
+
     def start_round(self) -> None:
-        """Start de volgende ronde. Alle teams beginnen met een nieuwe stand."""
+        """Start de ronde waarvan de instructies op de schermen staan, of anders de volgende ronde. Alle teams beginnen
+        met een nieuwe stand."""
+        if not self.showing_instructions:
+            self.show_instructions()
+        self.showing_instructions = False
+        for team in self.teams.values():
+            team.rounds.append(Score(round_number=self.round))
+
+    def check_next_round(self) -> None:
+        """Controleer of de volgende ronde kan beginnen."""
         if self.finished:
             raise GameError("Het spel is afgelopen.")
+        if self.showing_instructions:
+            raise GameError(f"De instructies voor ronde {self.round} staan al op de schermen.")
         if self.started and not self.round_finished:
             raise GameError(f"Ronde {self.round} is nog bezig.")
         if not self.teams:
             raise GameError("Er moet minimaal één team zijn aangemeld.")
-        self.round = (self.round or 0) + 1
-        self.round_finished = False
-        for team in self.teams.values():
-            team.rounds.append(Score(round_number=self.round))
 
     def finish_round(self) -> None:
         """Stop de huidige ronde."""
         if not self.started:
             raise GameError("Het spel is nog niet gestart.")
+        if self.showing_instructions:
+            raise GameError(f"Ronde {self.round} is nog niet gestart.")
         if self.round_finished:
             raise GameError(f"Ronde {self.round} is al afgelopen.")
         self.round_finished = True
@@ -645,12 +673,14 @@ class Game:
         self.teams.clear()
         self.round = None
         self.round_finished = False
+        self.showing_instructions = False
+        self.instructions_page = 0
 
     def current_score(self, team_name: str) -> Score:
         """Geef de stand van een team in de ronde die bezig is."""
         if team_name not in self.teams:
             raise UnknownTeamError(f"Er is geen team met de naam '{team_name}'.")
-        if not self.started or self.round_finished:
+        if not self.started or self.showing_instructions or self.round_finished:
             raise GameError("Er is geen ronde bezig.")
         return self.teams[team_name].rounds[-1]
 

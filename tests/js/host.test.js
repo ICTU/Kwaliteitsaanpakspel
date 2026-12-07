@@ -6,8 +6,13 @@ import {REFRESH_INTERVAL} from "../../src/kwaliteitsaanpakspel/static/teams.js";
 import {TEAM_A, TEAM_B, fakeBrowser, gameState, resultsTexts, rowTexts} from "./fakes.js";
 
 describe("nextAction", () => {
-  test("voor de start kan de spelleider ronde 1 starten", () => {
-    assert.deepEqual(nextAction(gameState()), {path: "start-round", label: "Start ronde 1"});
+  test("voor de start kan de spelleider de instructies voor ronde 1 tonen", () => {
+    assert.deepEqual(nextAction(gameState()), {path: "show-instructions", label: "Toon instructies ronde 1"});
+  });
+
+  test("na de instructies kan de spelleider de ronde starten", () => {
+    assert.deepEqual(nextAction(gameState(1, false, true)), {path: "start-round", label: "Start ronde 1"});
+    assert.deepEqual(nextAction(gameState(2, false, true)), {path: "start-round", label: "Start ronde 2"});
   });
 
   test("tijdens een ronde kan de spelleider de ronde stoppen", () => {
@@ -15,8 +20,8 @@ describe("nextAction", () => {
     assert.deepEqual(nextAction(gameState(2)), {path: "finish-round", label: "Stop ronde 2"});
   });
 
-  test("na ronde 1 kan de spelleider ronde 2 starten", () => {
-    assert.deepEqual(nextAction(gameState(1, true)), {path: "start-round", label: "Start ronde 2"});
+  test("na ronde 1 kan de spelleider de instructies voor ronde 2 tonen", () => {
+    assert.deepEqual(nextAction(gameState(1, true)), {path: "show-instructions", label: "Toon instructies ronde 2"});
   });
 
   test("na het einde kan de spelleider, na bevestiging, een nieuw spel starten", () => {
@@ -26,7 +31,7 @@ describe("nextAction", () => {
   });
 
   test("alleen een nieuw spel vraagt om bevestiging", () => {
-    for (const game of [gameState(), gameState(1), gameState(1, true)]) {
+    for (const game of [gameState(), gameState(1, false, true), gameState(1), gameState(1, true)]) {
       assert.equal(nextAction(game).confirmation, undefined);
     }
   });
@@ -35,6 +40,10 @@ describe("nextAction", () => {
 describe("statusText", () => {
   test("voor de start melden de teams zich aan", () => {
     assert.equal(statusText(gameState()), "Teams aanmelden");
+  });
+
+  test("voor een ronde is de status de instructies", () => {
+    assert.equal(statusText(gameState(2, false, true)), "Instructies ronde 2");
   });
 
   test("tijdens een ronde is de status de ronde", () => {
@@ -53,7 +62,7 @@ function routes(teams, game, extra = {}) {
 }
 
 function visibleSections(browser) {
-  return ["waiting", "playing", "results"].filter(id => !browser.element(id).hidden);
+  return ["waiting", "instructions", "playing", "results"].filter(id => !browser.element(id).hidden);
 }
 
 describe("main", () => {
@@ -64,7 +73,7 @@ describe("main", () => {
     assert.equal(browser.element("status").textContent, "Teams aanmelden");
     assert.equal(browser.element("action").hidden, false);
     assert.equal(browser.element("action").disabled, true);
-    assert.equal(browser.element("action").textContent, "Start ronde 1");
+    assert.equal(browser.element("action").textContent, "Toon instructies ronde 1");
     assert.equal(browser.element("no-teams").hidden, false);
   });
 
@@ -74,6 +83,38 @@ describe("main", () => {
     assert.equal(browser.element("action").disabled, false);
     assert.equal(browser.element("no-teams").hidden, true);
     assert.deepEqual(browser.element("team-names").children.map(item => item.textContent), ["Team A"]);
+  });
+
+  test("voor een ronde zijn de instructies voor die ronde zichtbaar", async t => {
+    const browser = fakeBrowser(t, routes([TEAM_A], gameState(2, false, true)));
+    await main();
+    assert.deepEqual(visibleSections(browser), ["instructions"]);
+    assert.equal(browser.element("status").textContent, "Instructies ronde 2");
+    const [body] = browser.element("instructions").children;
+    assert.equal(browser.element("instructions-navigation").hidden, false);
+    assert.equal(body.children[0].children[0].textContent, "Release maken");
+  });
+
+  test("de spelleider kan de ronde pas starten op de laatste pagina van de instructies", async t => {
+    const browser = fakeBrowser(t, routes([TEAM_A], gameState(2, false, true, 0)));
+    await main();
+    assert.equal(browser.element("action").style.visibility, "hidden");
+    browser.server.routes["GET /api/game"] = [200, gameState(2, false, true, 2)];
+    await browser.timers.tick();
+    assert.deepEqual([browser.element("action").style.visibility, browser.element("action").textContent], ["visible", "Start ronde 2"]);
+  });
+
+  test("de spelleider bladert door de instructies en de teams gaan mee", async t => {
+    const browser = fakeBrowser(t, routes([TEAM_A], gameState(1, false, true), {
+      "PUT /api/game/instructions-page": [200, gameState(1, false, true, 1)],
+    }));
+    await main();
+    browser.server.routes["GET /api/game"] = [200, gameState(1, false, true, 1)];
+    const navigation = browser.element("instructions-navigation");
+    await navigation.children[2].dispatch("click");
+    const [request] = browser.server.requests.filter(request => request.route.startsWith("PUT"));
+    assert.equal(request.options.body, JSON.stringify({page: 1}));
+    assert.equal(browser.element("instructions-navigation").children[1].textContent, "Pagina 2 van 7");
   });
 
   test("tijdens een ronde is de stand van die ronde zichtbaar", async t => {
@@ -96,7 +137,7 @@ describe("main", () => {
     await main();
     assert.deepEqual(visibleSections(browser), ["results"]);
     assert.equal(browser.element("status").textContent, "Resultaat ronde 1");
-    assert.equal(browser.element("action").textContent, "Start ronde 2");
+    assert.equal(browser.element("action").textContent, "Toon instructies ronde 2");
     assert.deepEqual(resultsTexts(browser.element("results-tables")), [[null, [["Team A", "Afgerond", "2.000 €CTU", "1.000 €CTU", 80, 3, 4, 2, 4, 0]]]]);
   });
 
@@ -163,7 +204,7 @@ describe("main", () => {
     await browser.element("action").dispatch("click");
     assert.deepEqual(browser.server.posts().map(request => request.route), ["POST /api/game/finish-round"]);
     assert.equal(browser.element("error").textContent, "");
-    assert.equal(browser.element("action").textContent, "Start ronde 2");
+    assert.equal(browser.element("action").textContent, "Toon instructies ronde 2");
   });
 
   test("na bevestiging start een nieuw spel en melden de teams zich opnieuw aan", async t => {
@@ -174,7 +215,7 @@ describe("main", () => {
     assert.equal(browser.confirmations.asked.length, 1);
     assert.deepEqual(browser.server.posts().map(request => request.route), ["POST /api/game/restart"]);
     assert.equal(browser.element("status").textContent, "Teams aanmelden");
-    assert.deepEqual([browser.element("action").textContent, browser.element("action").disabled], ["Start ronde 1", true]);
+    assert.deepEqual([browser.element("action").textContent, browser.element("action").disabled], ["Toon instructies ronde 1", true]);
   });
 
   test("zonder bevestiging start er geen nieuw spel", async t => {
@@ -188,7 +229,7 @@ describe("main", () => {
 
   test("een mislukte actie toont de foutmelding", async t => {
     const detail = "Er moet minimaal één team zijn aangemeld.";
-    const browser = fakeBrowser(t, routes([], gameState(), {"POST /api/game/start-round": [409, {detail}]}));
+    const browser = fakeBrowser(t, routes([], gameState(), {"POST /api/game/show-instructions": [409, {detail}]}));
     await main();
     await browser.element("action").dispatch("click");
     assert.equal(browser.element("error").textContent, detail);

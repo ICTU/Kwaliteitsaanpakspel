@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import {describe, test} from "node:test";
 
-import {CHART_SIZE, lineChartGeometry, niceStep, renderLineChart, yTicks} from "../../src/kwaliteitsaanpakspel/static/charts.js";
+import {
+  CHART_SIZE, barPath, lineChartGeometry, niceStep, renderBarChart, renderLineChart, yTicks,
+} from "../../src/kwaliteitsaanpakspel/static/charts.js";
 import {FakeElement, fakeBrowser} from "./fakes.js";
 
 describe("niceStep", () => {
@@ -158,5 +160,36 @@ describe("renderLineChart met een target", () => {
     renderLineChart(svg, tooltip, {values: [null, null], labels: ["1", "2"], axisLabel: "Release"});
     svg.children.find(child => child.attributes.class === "chart-target").dispatch("focus");
     assert.equal(tooltip.style.top, `${CHART_SIZE.height - CHART_SIZE.margin.bottom}px`);
+  });
+});
+
+describe("barPath", () => {
+  test("een staaf staat op de basislijn en heeft een afgeronde bovenkant", () => {
+    assert.equal(barPath(10, 20, 12, 100), "M10,100V24Q10,20 14,20H18Q22,20 22,24V100Z");
+  });
+
+  test("bij een lage staaf is de afronding niet groter dan de staaf", () => {
+    assert.equal(barPath(10, 98, 12, 100), "M10,100V100Q10,98 12,98H20Q22,98 22,100V100Z");
+  });
+});
+
+describe("renderBarChart", () => {
+  test("de grafiek heeft een staaf per waarde, met de waarde en het label in de tooltip", t => {
+    fakeBrowser(t, {});
+    const svg = new FakeElement("svg");
+    renderBarChart(svg, {values: [4, 4.5, 3.2], labels: ["1", "2", "3"], axisLabel: "ontwikkelaars", width: 300, height: 200});
+    assert.deepEqual([svg.getAttribute("width"), svg.getAttribute("viewBox")], ["300", "0 0 300 200"]);
+    const bars = svg.children.filter(child => child.getAttribute("class") === "chart-bar");
+    assert.deepEqual(bars.map(bar => bar.children[0].textContent), ["4 · 1 ontwikkelaars", "4.5 · 2 ontwikkelaars", "3.2 · 3 ontwikkelaars"]);
+    const labels = svg.children.filter(child => child.getAttribute("class") === "chart-tick").map(child => child.textContent);
+    assert.deepEqual(labels, ["0", "1", "2", "3", "4", "5", "1", "2", "3"]);
+    assert.equal(svg.children.filter(child => child.getAttribute("class") === "chart-baseline").length, 1);
+  });
+
+  test("zonder afmetingen heeft de grafiek de standaardafmetingen", t => {
+    fakeBrowser(t, {});
+    const svg = new FakeElement("svg");
+    renderBarChart(svg, {values: [1], labels: ["1"], axisLabel: "x"});
+    assert.equal(svg.getAttribute("viewBox"), `0 0 ${CHART_SIZE.width} ${CHART_SIZE.height}`);
   });
 });

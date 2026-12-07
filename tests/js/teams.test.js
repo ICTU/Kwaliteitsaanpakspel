@@ -27,6 +27,11 @@ describe("phase", () => {
     assert.equal(phase(gameState()), "waiting");
   });
 
+  test("voor een ronde lezen de teams de instructies", () => {
+    assert.equal(phase(gameState(1, false, true)), "instructions");
+    assert.equal(phase(gameState(2, false, true)), "instructions");
+  });
+
   test("tijdens een ronde spelen de teams", () => {
     assert.equal(phase(gameState(1)), "playing");
   });
