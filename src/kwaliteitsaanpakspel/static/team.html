@@ -140,9 +140,6 @@
     .chart-plot { position: relative; }
     /* De titel staat in het midden boven het grafiekvlak; de marges zijn die van het grafiekvlak (zie charts.js). */
     .chart figcaption { font-weight: bold; margin-bottom: 0.25rem; text-align: center; padding: 0 16px 0 48px; }
-    .chart-grid { stroke: #dde2ec; stroke-width: 1; }
-    .chart-baseline { stroke: #8f8e89; stroke-width: 1; }
-    .chart-tick { fill: #52514e; font-size: 11px; font-variant-numeric: tabular-nums; }
     .chart-line { fill: none; stroke: var(--ictu-marine-500); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
     .chart-marker { fill: var(--ictu-marine-500); stroke: #fff; stroke-width: 2; }
     .chart-target-line { fill: none; stroke: #8f8e89; stroke-width: 2; stroke-linejoin: round; }
@@ -171,6 +168,7 @@
   <!-- Het kruimelpad: op het aanmeldscherm het spel, daarna team › ronde › release › stap. -->
   <header class="page-header">
     <h1 class="breadcrumb"><span id="team-name">Kwaliteitsaanpakspel</span><span id="status">Aanmelden</span><span id="release-crumb" hidden></span><span id="step" hidden></span><span id="releases-done" hidden>Alle releases zijn afgerond – Wacht tot de spelleider de ronde stopt</span></h1>
+    <nav id="instructions-navigation" class="instructions-navigation" hidden></nav>
     <div id="release-bar" class="release-bar" hidden>
       <p id="release-error" class="error"></p>
     </div>
@@ -183,8 +181,9 @@
   </form>
   <section id="team" hidden>
     <section id="waiting" class="card">
-      <p>Je team is aangemeld. Zodra de spelleider ronde 1 start, verschijnt hier het speelbord met de releases.</p>
+      <p>Je team is aangemeld. Zodra de spelleider het spel start, verschijnen hier de instructies voor ronde 1.</p>
     </section>
+    <section id="instructions" class="card" hidden></section>
     <section id="playing" hidden>
       <div class="board">
       <div id="releases-area" class="releases-area">

@@ -102,7 +102,7 @@ function atStep(team, step, steps = undefined) {
 }
 
 function visibleScreens(browser) {
-  return ["register", "team", "waiting", "playing", "results"].filter(id => !browser.element(id).hidden);
+  return ["register", "team", "waiting", "instructions", "playing", "results"].filter(id => !browser.element(id).hidden);
 }
 
 // Het invoerelement in een cel: een keuzelijst (tussen de knopjes − en +) of een vinkje, na een eventueel slotje.
@@ -190,6 +190,38 @@ describe("main", () => {
     assert.deepEqual([browser.element("status").hidden, browser.element("status").textContent],
       [false, "Wacht tot de spelleider het spel start"]);
     assert.deepEqual([...browser.timers.intervals.values()].map(({delay}) => delay), [REFRESH_INTERVAL]);
+  });
+
+  test("voor een ronde ziet het team de instructies voor die ronde", async t => {
+    const browser = fakeBrowser(t, routes([NEW_TEAM_A], gameState(1, false, true)), {[STORAGE_KEY]: "Team A", [TOKEN_KEY]: "geheim"});
+    await main();
+    assert.deepEqual(visibleScreens(browser), ["team", "instructions"]);
+    assert.equal(browser.element("status").textContent, "Instructies ronde 1");
+    assert.equal(browser.element("release-bar").hidden, true);
+    const [body] = browser.element("instructions").children;
+    assert.equal(body.children[0].children[0].textContent, "Software zonder zorgen: illusie of luchtkasteel?");
+  });
+
+  test("het team bladert zelf door de instructies en volgt de spelleider als die bladert", async t => {
+    const browser = fakeBrowser(t, routes([NEW_TEAM_A], gameState(1, false, true, 1)), {[STORAGE_KEY]: "Team A", [TOKEN_KEY]: "geheim"});
+    await main();
+    const counter = () => browser.element("instructions-navigation").children[1].textContent;
+    const turn = button => browser.element("instructions-navigation").children[button].dispatch("click");
+    assert.equal(counter(), "Pagina 2 van 7");
+    turn(2);
+    assert.equal(counter(), "Pagina 3 van 7");
+    assert.deepEqual(browser.server.requests.filter(request => !request.route.startsWith("GET")), []);
+    // Zolang de spelleider niet bladert, blijft het team op zijn eigen pagina.
+    await browser.timers.tick();
+    assert.equal(counter(), "Pagina 3 van 7");
+    browser.server.routes["GET /api/game"] = [200, gameState(1, false, true, 0)];
+    await browser.timers.tick();
+    assert.equal(counter(), "Pagina 1 van 7");
+    // Bij de instructies voor de volgende ronde volgt het team de spelleider ook als die op dezelfde pagina is.
+    turn(2);
+    browser.server.routes["GET /api/game"] = [200, gameState(2, false, true, 0)];
+    await browser.timers.tick();
+    assert.equal(counter(), "Pagina 1 van 3");
   });
 
   test("het team bewaart het token dat het bij het aanmelden krijgt en stuurt het mee bij wijzigingen", async t => {

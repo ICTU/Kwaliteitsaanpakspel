@@ -11,16 +11,38 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from .game import (
+    BUGS_PER_TESTER,
+    BUGS_TARGET,
+    BUSINESS_VALUE_TARGET,
+    DEVELOPER_COST,
     LAST_ROUND,
     MAX_DEVELOPERS,
     MAX_TESTERS,
+    MEASURE_BUG_CAPACITY,
+    MEASURE_COSTS,
+    MEASURE_PROTECTIONS,
+    MEASURE_TECH_DEBT_CAPACITY,
+    MEASURE_VELOCITY,
     MEASURES,
     MEASURES_FROM_ROUND,
+    PRELIMINARY_PHASE_TARGET_DECREASE,
     PROTECTION_REASONS,
+    QUALITY_MONITORING_TECH_DEBT_CAPACITY,
+    REGRESSION_TEST_BUGS_PER_TESTER,
+    RELEASES_PER_ROUND,
     RISKS,
+    ROLE_COST,
+    ROLE_PROTECTIONS,
+    ROLE_TECH_DEBT_CAPACITY,
+    ROLE_VELOCITY,
     ROLES,
     ROLES_FROM_ROUND,
+    START_BUDGET,
     STEPS,
+    TECH_DEBT_TARGET,
+    TESTER_COST,
+    VELOCITY,
+    VELOCITY_PER_FIX,
     Game,
     GameError,
     Team,
@@ -30,13 +52,19 @@ from .game import (
 
 LOCALHOST_ADDRESSES = {"127.0.0.1", "::1"}
 
-GameStateDict = dict[str, int | bool | list[dict[str, str]] | dict[str, str] | None]
+GameStateDict = dict[str, int | bool | list[int] | list[dict[str, str]] | dict[str, str] | dict[str, int] | None]
 
 
 class TeamRegistration(BaseModel):
     """De gegevens om een team aan te melden."""
 
     name: str
+
+
+class InstructionsPage(BaseModel):
+    """De pagina van de instructies waar de spelleider naartoe gaat."""
+
+    page: int
 
 
 class ReleasePlan(BaseModel):
@@ -176,15 +204,39 @@ def create_app(join_url: str, game: Game | None = None) -> FastAPI:
         return {
             "round": game.round,
             "last_round": LAST_ROUND,
+            "releases_per_round": RELEASES_PER_ROUND,
+            "start_budget": START_BUDGET,
+            "business_value_target": BUSINESS_VALUE_TARGET,
+            "bugs_target": BUGS_TARGET,
+            "tech_debt_target": TECH_DEBT_TARGET,
             "max_developers": MAX_DEVELOPERS,
             "max_testers": MAX_TESTERS,
+            "developer_cost": DEVELOPER_COST,
+            "tester_cost": TESTER_COST,
+            "velocity": list(VELOCITY),
+            "velocity_per_fix": VELOCITY_PER_FIX,
+            "bugs_per_tester": BUGS_PER_TESTER,
             "risks": [{"key": key, "label": label} for key, label in RISKS.items()],
             "roles": [{"key": key, "label": label} for key, label in ROLES.items()],
             "roles_from_round": ROLES_FROM_ROUND,
+            "role_cost": ROLE_COST,
+            "role_velocity": ROLE_VELOCITY,
+            "role_tech_debt_capacity": ROLE_TECH_DEBT_CAPACITY,
+            "role_protections": ROLE_PROTECTIONS,
             "measures": [{"key": key, "label": label} for key, label in MEASURES.items()],
             "measures_from_round": MEASURES_FROM_ROUND,
+            "measure_costs": MEASURE_COSTS,
+            "measure_velocity": MEASURE_VELOCITY,
+            "measure_protections": MEASURE_PROTECTIONS,
+            "measure_bug_capacity": MEASURE_BUG_CAPACITY,
+            "measure_tech_debt_capacity": MEASURE_TECH_DEBT_CAPACITY,
+            "preliminary_phase_target_decrease": PRELIMINARY_PHASE_TARGET_DECREASE,
+            "regression_test_bugs_per_tester": REGRESSION_TEST_BUGS_PER_TESTER,
+            "quality_monitoring_tech_debt_capacity": QUALITY_MONITORING_TECH_DEBT_CAPACITY,
             "protection_reasons": PROTECTION_REASONS,
             "steps": [{"key": key, "label": label} for key, label in STEPS.items()],
+            "showing_instructions": game.showing_instructions,
+            "instructions_page": game.instructions_page,
             "round_finished": game.round_finished,
             "finished": game.finished,
         }
@@ -198,6 +250,16 @@ def create_app(join_url: str, game: Game | None = None) -> FastAPI:
         except GameError as error:
             raise HTTPException(status_code=409, detail=str(error)) from error
         return game_state()
+
+    @app.post("/api/game/show-instructions")
+    def show_instructions(request: Request) -> GameStateDict:
+        """Toon de instructies voor de volgende ronde."""
+        return game_master_action(request, game.show_instructions)
+
+    @app.put("/api/game/instructions-page")
+    def turn_instructions_page(request: Request, page: InstructionsPage) -> GameStateDict:
+        """Ga naar een pagina van de instructies; de teams gaan mee."""
+        return game_master_action(request, lambda: game.turn_instructions_page(page.page))
 
     @app.post("/api/game/start-round")
     def start_round(request: Request) -> GameStateDict:

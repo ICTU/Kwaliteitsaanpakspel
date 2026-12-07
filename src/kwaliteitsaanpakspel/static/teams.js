@@ -21,9 +21,11 @@ export async function fetchState() {
   return {teams, game};
 }
 
-// De fase van het spel: wachten op de start, een ronde spelen of de resultaten bekijken.
+// De fase van het spel: wachten op de start, de instructies voor een ronde lezen, een ronde spelen of de resultaten
+// bekijken.
 export function phase(game) {
   if (game.round === null) return "waiting";
+  if (game.showing_instructions) return "instructions";
   return game.round_finished ? "results" : "playing";
 }
 

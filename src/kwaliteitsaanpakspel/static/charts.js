@@ -142,3 +142,43 @@ export function renderLineChart(
   });
   svg.replaceChildren(...children);
 }
+
+// Het pad van een staaf die op de basislijn staat, met een afgeronde bovenkant.
+export function barPath(x, y, width, bottom, radius = 4) {
+  const r = Math.min(radius, width / 2, bottom - y);
+  return `M${x},${bottom}V${y + r}Q${x},${y} ${x + r},${y}H${x + width - r}Q${x + width},${y} ${x + width},${y + r}` +
+    `V${bottom}Z`;
+}
+
+// Teken een staafgrafiek in een svg, met een staaf per waarde en de labels op de x-as. Format maakt de waarden op de
+// y-as en in de tooltip van een staaf op; de tooltip noemt ook axisLabel en het label, bijvoorbeeld "4,5 · 4
+// ontwikkelaars". Positieve waarden; de y-as begint op 0.
+export function renderBarChart(
+  svg, {values, labels, axisLabel, format = String, width = CHART_SIZE.width, height = CHART_SIZE.height},
+) {
+  const {margin} = CHART_SIZE;
+  svg.setAttribute("width", String(width));
+  svg.setAttribute("height", String(height));
+  svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
+  const ticks = yTicks(values);
+  const [top, bottom, left, right] = [margin.top, height - margin.bottom, margin.left, width - margin.right];
+  const y = value => top + ((ticks.at(-1) - value) / ticks.at(-1)) * (bottom - top);
+  const band = (right - left) / values.length;
+  const children = [];
+  for (const value of ticks) {
+    const gridClass = value === 0 ? "chart-baseline" : "chart-grid";
+    children.push(svgElement("line", {class: gridClass, x1: left, x2: right, y1: y(value), y2: y(value)}));
+    const tick = {class: "chart-tick", x: left - 6, y: y(value), "text-anchor": "end", "dominant-baseline": "middle"};
+    children.push(svgText(format(value), tick));
+  }
+  values.forEach((value, index) => {
+    const x = left + index * band;
+    const bar = svgElement("path", {class: "chart-bar", d: barPath(x + band * 0.2, y(value), band * 0.6, bottom)});
+    const title = svgElement("title");
+    title.textContent = `${format(value)} · ${labels[index]} ${axisLabel}`;
+    bar.append(title);
+    children.push(bar);
+    children.push(svgText(labels[index], {class: "chart-tick", x: x + band / 2, y: bottom + 14, "text-anchor": "middle"}));
+  });
+  svg.replaceChildren(...children);
+}

@@ -132,6 +132,106 @@ class RoundsTest(unittest.TestCase):
             self.game.start_round()
         self.assertEqual(1, self.game.round)
 
+    def test_show_instructions(self) -> None:
+        """Test dat de spelleider eerst de instructies voor ronde 1 kan tonen, voordat de ronde start."""
+        self.game.show_instructions()
+        self.assertTrue(self.game.started)
+        self.assertTrue(self.game.showing_instructions)
+        self.assertEqual(1, self.game.round)
+        self.assertEqual([], self.team.rounds)
+
+    def test_start_round_after_instructions(self) -> None:
+        """Test dat na de instructies de ronde start waarvoor de instructies zijn getoond."""
+        self.game.show_instructions()
+        self.game.start_round()
+        self.assertFalse(self.game.showing_instructions)
+        self.assertEqual(1, self.game.round)
+        self.assertEqual([Score()], self.team.rounds)
+
+    def test_show_instructions_for_next_round(self) -> None:
+        """Test dat de spelleider na een ronde de instructies voor de volgende ronde kan tonen."""
+        self.game.start_round()
+        self.game.finish_round()
+        self.game.show_instructions()
+        self.assertEqual(2, self.game.round)
+        self.assertFalse(self.game.round_finished)
+        self.assertFalse(self.game.finished)
+        self.game.start_round()
+        self.assertEqual(2, len(self.team.rounds))
+
+    def test_show_instructions_twice(self) -> None:
+        """Test dat de instructies voor een ronde maar één keer worden getoond."""
+        self.game.show_instructions()
+        with self.assertRaisesRegex(GameError, "De instructies voor ronde 1 staan al op de schermen."):
+            self.game.show_instructions()
+        self.assertEqual(1, self.game.round)
+
+    def test_show_instructions_while_round_is_in_progress(self) -> None:
+        """Test dat de instructies voor de volgende ronde pas kunnen worden getoond als de huidige ronde is gestopt."""
+        self.game.start_round()
+        with self.assertRaisesRegex(GameError, "Ronde 1 is nog bezig."):
+            self.game.show_instructions()
+
+    def test_show_instructions_without_teams(self) -> None:
+        """Test dat de instructies niet kunnen worden getoond zonder teams."""
+        with self.assertRaisesRegex(GameError, "Er moet minimaal één team zijn aangemeld."):
+            Game().show_instructions()
+
+    def test_show_instructions_after_last_round(self) -> None:
+        """Test dat er na de laatste ronde geen instructies meer komen."""
+        self.play_all_rounds()
+        with self.assertRaisesRegex(GameError, "Het spel is afgelopen."):
+            self.game.show_instructions()
+
+    def test_turn_instructions_page(self) -> None:
+        """Test dat de spelleider door de instructies bladert en dat de instructies van een ronde op de eerste pagina
+        beginnen."""
+        self.game.show_instructions()
+        self.assertEqual(0, self.game.instructions_page)
+        self.game.turn_instructions_page(2)
+        self.assertEqual(2, self.game.instructions_page)
+        self.game.start_round()
+        self.game.finish_round()
+        self.game.show_instructions()
+        self.assertEqual(0, self.game.instructions_page)
+
+    def test_turn_instructions_page_before_first_page(self) -> None:
+        """Test dat er geen pagina voor de eerste pagina van de instructies is."""
+        self.game.show_instructions()
+        with self.assertRaisesRegex(GameError, "Er is geen pagina voor de eerste pagina van de instructies."):
+            self.game.turn_instructions_page(-1)
+        self.assertEqual(0, self.game.instructions_page)
+
+    def test_turn_instructions_page_without_instructions(self) -> None:
+        """Test dat de spelleider alleen kan bladeren als de instructies op de schermen staan."""
+        self.game.start_round()
+        with self.assertRaisesRegex(GameError, "Er staan geen instructies op de schermen."):
+            self.game.turn_instructions_page(1)
+
+    def test_finish_round_during_instructions(self) -> None:
+        """Test dat een ronde niet kan worden gestopt zolang de instructies op de schermen staan."""
+        self.game.show_instructions()
+        with self.assertRaisesRegex(GameError, "Ronde 1 is nog niet gestart."):
+            self.game.finish_round()
+
+    def test_no_registration_during_instructions(self) -> None:
+        """Test dat teams zich niet meer kunnen aanmelden als de instructies voor ronde 1 op de schermen staan."""
+        self.game.show_instructions()
+        with self.assertRaisesRegex(GameError, "Het spel is al gestart."):
+            self.game.register_team("Laatkomers")
+
+    def test_restart_after_instructions(self) -> None:
+        """Test dat een nieuw spel niet met de instructies op de schermen begint."""
+        self.game.start_round()
+        self.game.finish_round()
+        self.game.show_instructions()
+        self.game.turn_instructions_page(1)
+        self.game.start_round()
+        self.game.finish_round()
+        self.game.restart()
+        self.assertFalse(self.game.showing_instructions)
+        self.assertEqual(0, self.game.instructions_page)
+
     def test_finish_round(self) -> None:
         """Test dat de spelleider een ronde kan stoppen, zonder dat de volgende ronde start."""
         self.game.start_round()

@@ -5,7 +5,7 @@
   <title>Kwaliteitsaanpakspel – spelleider</title>
   <link rel="stylesheet" href="/static/common.css">
   <style>
-    .join { --tint: var(--ictu-baby-50); --accent: var(--ictu-baby); }
+    .join { --tint: var(--ictu-baby-50); }
     .join p:first-child { font-size: 2rem; }
     .join a { font-weight: bold; color: var(--ictu-marine); }
     #team-names { display: flex; flex-wrap: wrap; gap: 0.5rem; list-style: none; margin: 0; padding: 0; }
@@ -23,10 +23,12 @@
   </style>
 </head>
 <body>
-  <!-- Het kruimelpad, met de knop waarmee de spelleider een ronde start of stopt. -->
+  <!-- Het kruimelpad, met de knoppen om door de instructies te bladeren en de knop waarmee de spelleider een ronde
+       start of stopt. -->
   <header class="page-header">
     <h1 class="breadcrumb"><span>Spelleider</span><span id="status">Teams aanmelden</span></h1>
-    <button id="action" class="primary" type="button" disabled>Start ronde 1</button>
+    <nav id="instructions-navigation" class="instructions-navigation" hidden></nav>
+    <button id="action" class="primary" type="button" disabled>Toon instructies ronde 1</button>
     <p id="error" class="error"></p>
   </header>
   <section id="waiting">
@@ -41,6 +43,7 @@
       <ul id="team-names"></ul>
     </div>
   </section>
+  <section id="instructions" class="card" hidden></section>
   <section id="playing" hidden>
     <div id="scores"></div>
   </section>

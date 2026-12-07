@@ -290,7 +290,16 @@ export const STEPS = [
 // Een deel van de rollen, genoeg voor de tests.
 export const ROLES = [{key: "architect", label: "👨🏻‍💼 Architect"}, {key: "product_owner", label: "🧕🏻 Product owner"}];
 
-export function gameState(round = null, roundFinished = false) {
-  return {round, last_round: 2, max_developers: 10, max_testers: 5, risks: RISKS, roles: ROLES, roles_from_round: 2, measures: MEASURES, measures_from_round: 2,
-    protection_reasons: {no_software_ready: "nog geen software gereed"}, steps: STEPS, round_finished: roundFinished, finished: round === 2 && roundFinished};
+export function gameState(round = null, roundFinished = false, showingInstructions = false, instructionsPage = 0) {
+  return {round, last_round: 2, releases_per_round: 4, start_budget: 2000, business_value_target: 80, bugs_target: 4, tech_debt_target: 4, max_developers: 10, max_testers: 5, developer_cost: 100, tester_cost: 100,
+    velocity: [0, 4, 8, 13, 18, 22, 25, 28, 30, 31, 32], velocity_per_fix: 2, bugs_per_tester: 4, risks: RISKS, roles: ROLES, roles_from_round: 2, role_cost: 30,
+    role_velocity: {architect: 2, software_delivery_manager: 2}, role_tech_debt_capacity: {quality_manager: 4},
+    role_protections: {architect: "target_architecture_changes", quality_manager: "external_audit", software_delivery_manager: "developer_resignation", product_owner: "no_time_at_client"},
+    measures: MEASURES, measures_from_round: 2,
+    measure_costs: {preliminary_phase: 250, security_test: 60, maintainability_check: 60, automated_regression_test: 0, risk_management: 30, quality_monitoring: 0},
+    measure_velocity: {security_test: -1, maintainability_check: -1, automated_regression_test: -1, quality_monitoring: -1},
+    measure_protections: {security_test: "data_loss", maintainability_check: "major_update", automated_regression_test: "no_test_capacity"},
+    measure_bug_capacity: {security_test: 3}, measure_tech_debt_capacity: {maintainability_check: 3}, preliminary_phase_target_decrease: 25,
+    regression_test_bugs_per_tester: 1, quality_monitoring_tech_debt_capacity: 1,
+    protection_reasons: {no_software_ready: "nog geen software gereed"}, steps: STEPS, showing_instructions: showingInstructions, instructions_page: instructionsPage, round_finished: roundFinished, finished: round === 2 && roundFinished};
 }

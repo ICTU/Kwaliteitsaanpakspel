@@ -80,20 +80,71 @@ class TeamsTest(AppTestCase):
         self.assertEqual("Er is al een team met de naam 'De Testers'.", response.json()["detail"])
 
 
-def game_state(round_number: int | None = None, round_finished: bool = False, finished: bool = False) -> dict:
+def game_state(
+    round_number: int | None = None,
+    round_finished: bool = False,
+    finished: bool = False,
+    showing_instructions: bool = False,
+    instructions_page: int = 0,
+) -> dict:
     """Geef de verwachte stand van het spel."""
     return {
         "round": round_number,
         "last_round": 2,
+        "releases_per_round": 4,
+        "start_budget": 2000,
+        "business_value_target": 80,
+        "bugs_target": 4,
+        "tech_debt_target": 4,
         "max_developers": 10,
         "max_testers": 5,
+        "developer_cost": 100,
+        "tester_cost": 100,
+        "velocity": [0, 4, 8, 13, 18, 22, 25, 28, 30, 31, 32],
+        "velocity_per_fix": 2,
+        "bugs_per_tester": 4,
         "risks": [{"key": key, "label": label} for key, label in RISKS.items()],
         "roles": [{"key": key, "label": label} for key, label in ROLES.items()],
         "roles_from_round": 2,
+        "role_cost": 30,
+        "role_velocity": {"architect": 2, "software_delivery_manager": 2},
+        "role_tech_debt_capacity": {"quality_manager": 4},
+        "role_protections": {
+            "architect": "target_architecture_changes",
+            "quality_manager": "external_audit",
+            "software_delivery_manager": "developer_resignation",
+            "product_owner": "no_time_at_client",
+        },
         "measures": [{"key": key, "label": label} for key, label in MEASURES.items()],
         "measures_from_round": 2,
+        "measure_costs": {
+            "preliminary_phase": 250,
+            "security_test": 60,
+            "maintainability_check": 60,
+            "automated_regression_test": 0,
+            "risk_management": 30,
+            "quality_monitoring": 0,
+        },
+        "measure_velocity": {
+            "security_test": -1,
+            "maintainability_check": -1,
+            "automated_regression_test": -1,
+            "quality_monitoring": -1,
+        },
+        "measure_protections": {
+            "security_test": "data_loss",
+            "maintainability_check": "major_update",
+            "automated_regression_test": "no_test_capacity",
+        },
+        "measure_bug_capacity": {"security_test": 3},
+        "measure_tech_debt_capacity": {"maintainability_check": 3},
+        "preliminary_phase_target_decrease": 25,
+        "regression_test_bugs_per_tester": 1,
+        "quality_monitoring_tech_debt_capacity": 1,
         "protection_reasons": {"no_software_ready": "nog geen software gereed"},
         "steps": [{"key": key, "label": label} for key, label in STEPS.items()],
+        "showing_instructions": showing_instructions,
+        "instructions_page": instructions_page,
         "round_finished": round_finished,
         "finished": finished,
     }
@@ -124,6 +175,38 @@ class GameStateTest(AppTestCase):
         self.assertEqual(game_state(1), self.client().get("/api/game").json())
         [team] = self.client().get("/api/teams").json()
         self.assertEqual(2000, team["rounds"][0]["remaining_budget"])
+
+    def test_show_instructions(self) -> None:
+        """Test dat de spelleider de instructies voor ronde 1 kan tonen en daarna de ronde kan starten."""
+        self.register_team()
+        response = self.host.post("/api/game/show-instructions")
+        self.assertEqual(game_state(1, showing_instructions=True), response.json())
+        self.assertEqual([], self.client().get("/api/teams").json()[0]["rounds"])
+        self.assertEqual(game_state(1), self.host.post("/api/game/start-round").json())
+
+    def test_turn_instructions_page(self) -> None:
+        """Test dat de spelleider door de instructies bladert en dat de teams de pagina zien."""
+        self.register_team()
+        self.host.post("/api/game/show-instructions")
+        response = self.host.put("/api/game/instructions-page", json={"page": 1})
+        self.assertEqual(game_state(1, showing_instructions=True, instructions_page=1), response.json())
+        self.assertEqual(1, self.client().get("/api/game").json()["instructions_page"])
+
+    def test_turn_instructions_page_without_instructions(self) -> None:
+        """Test dat de spelleider niet kan bladeren als er geen instructies op de schermen staan."""
+        response = self.host.put("/api/game/instructions-page", json={"page": 1})
+        self.assertEqual(409, response.status_code)
+
+    def test_only_game_master_turns_instructions_page(self) -> None:
+        """Test dat alleen de spelleider door de instructies van alle teams kan bladeren."""
+        self.register_team()
+        self.host.post("/api/game/show-instructions")
+        self.assertEqual(403, self.client().put("/api/game/instructions-page", json={"page": 1}).status_code)
+
+    def test_show_instructions_without_teams(self) -> None:
+        """Test dat de instructies niet kunnen worden getoond zonder teams."""
+        response = self.host.post("/api/game/show-instructions")
+        self.assertEqual(409, response.status_code)
 
     def test_start_without_teams(self) -> None:
         """Test dat het spel niet kan starten zonder teams."""
@@ -172,7 +255,7 @@ class GameStateTest(AppTestCase):
     def test_only_host_controls_game(self) -> None:
         """Test dat teams het spel niet kunnen besturen."""
         self.register_team()
-        for action in ("start-round", "finish-round", "restart"):
+        for action in ("show-instructions", "start-round", "finish-round", "restart"):
             with self.subTest(action=action):
                 response = self.client().post(f"/api/game/{action}")
                 self.assertEqual(403, response.status_code)
